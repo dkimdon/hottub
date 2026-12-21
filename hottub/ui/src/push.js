@@ -40,6 +40,12 @@ async function registration() {
   return (await navigator.serviceWorker.getRegistration("/")) || navigator.serviceWorker.register("/sw.js");
 }
 
+// Start the service worker ahead of the tap, so that turning notifications
+// on waits only for the push service.  Asks nothing of the person.
+export function prepare() {
+  if (supported() && Notification.permission !== "denied") registration().catch(() => {});
+}
+
 // This device's subscription, or null.
 export async function currentSubscription() {
   if (!supported()) return null;
@@ -65,6 +71,17 @@ export async function turnOn(publicKey) {
     subscription = await reg.pushManager.subscribe(options);
   }
   await subscribePush(subscription.toJSON());
+  // A notification straight away, so nobody wonders whether it worked.
+  try {
+    await reg.showNotification("Notifications are on", {
+      body: "You'll hear when someone turns the tub on or sets a timer.",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: "hottub-notifications-on",
+    });
+  } catch {
+    // Turned on all the same.
+  }
   return true;
 }
 

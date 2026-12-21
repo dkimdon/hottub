@@ -1041,6 +1041,29 @@ form.you-section button.primary {
   align-self: flex-start;
 }
 
+/* "Turning on…", then "On for this device." under the checkbox. */
+.push-status {
+  font-weight: 600;
+}
+
+.push-status.working {
+  font-weight: normal;
+  font-style: italic;
+  animation: push-working 1.2s infinite alternate ease-in-out;
+}
+
+@keyframes push-working {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .push-status.working {
+    animation: none;
+  }
+}
+
 /* "Add your name…" above the tub card, until it is done or dismissed. */
 .name-prompt p {
   margin: 0 0 10px;

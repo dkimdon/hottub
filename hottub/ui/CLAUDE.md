@@ -112,6 +112,10 @@ Deploy with `python ../scripts/deploy.py ui test`.
 - Notifications: `GET /me` gives the key to subscribe with.  iPhone/iPad
   Safari cannot subscribe; the You tab then explains Add to Home Screen.
   Permission is only asked for from the checkbox tap (iOS requires a tap).
+  Turning on can take several seconds on Android, so the box ticks at once
+  with "Turning on…" (and cannot be tapped again meanwhile), the service
+  worker is started when the tab opens, and success shows a "Notifications
+  are on" notification straight away.
   When blocked, the tab gives steps for the device (Android: Chrome's own
   Android notification switch *and* the site permission; iOS; desktop) and
   re-checks by itself when the person comes back.  On Android, Chrome may hide

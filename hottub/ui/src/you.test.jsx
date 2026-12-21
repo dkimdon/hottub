@@ -84,6 +84,46 @@ describe("YouPanel: notifications", () => {
     await userEvent.click(box);
     expect(push.turnOff).toHaveBeenCalled();
     expect(box.checked).toBe(false);
+    expect((await screen.findByRole("status")).textContent).toBe("Off for this device.");
+  });
+
+  it("ticks at once and says so while turning on is slow, then confirms", async () => {
+    let finish;
+    push.turnOn.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<YouPanel me={me} onName={() => {}} />);
+    expect(push.prepare).toHaveBeenCalled(); // service worker started before the tap
+
+    const box = await screen.findByLabelText("Notify me on this device");
+    await vi.waitFor(() => expect(box.disabled).toBe(false));
+    await userEvent.click(box);
+    expect(box.checked).toBe(true);
+    expect(box.disabled).toBe(true); // no second tap while it works
+    expect(screen.getByRole("status").textContent).toBe("Turning on…");
+
+    finish(true);
+    await vi.waitFor(() => expect(screen.getByRole("status").textContent).toBe("On for this device."));
+    expect(box.checked).toBe(true);
+    expect(box.disabled).toBe(false);
+  });
+
+  it("unticks again when the person says no", async () => {
+    push.turnOn.mockResolvedValue(false);
+    render(<YouPanel me={me} onName={() => {}} />);
+    const box = await screen.findByLabelText("Notify me on this device");
+    await vi.waitFor(() => expect(box.disabled).toBe(false));
+    await userEvent.click(box);
+    await vi.waitFor(() => expect(box.disabled).toBe(false));
+    expect(box.checked).toBe(false);
+  });
+
+  it("unticks and explains when turning on fails", async () => {
+    push.turnOn.mockRejectedValue(new Error("Registration failed - push service error"));
+    render(<YouPanel me={me} onName={() => {}} />);
+    const box = await screen.findByLabelText("Notify me on this device");
+    await vi.waitFor(() => expect(box.disabled).toBe(false));
+    await userEvent.click(box);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/push service error/);
+    expect(box.checked).toBe(false);
   });
 
   it("shows notifications already on for this device", async () => {

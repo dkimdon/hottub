@@ -1,8 +1,8 @@
 // The "You" tab: your name, and notifications on this device.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { setMyName } from "./api";
-import { currentSubscription, platform, pushSupport, refresh, turnOff, turnOn } from "./push";
+import { currentSubscription, platform, prepare, pushSupport, refresh, turnOff, turnOn } from "./push";
 
 // me: what GET /me returned ({email, name, push_public_key});
 // onName: told the new name after it is saved.
@@ -102,21 +102,32 @@ function Notifications({ publicKey }) {
   const [support, setSupport] = useState(() => pushSupport());
   // null = still finding out
   const [on, setOn] = useState(null);
-  const [busy, setBusy] = useState(false);
+  // While turning on or off: "on" or "off", what the box shows meanwhile.
+  // On Android, turning on can take several seconds (Chrome registers with
+  // Google's push service), so the box ticks at once and says so.
+  const [pending, setPending] = useState(null);
+  const pendingRef = useRef(null);
+  // Set once the person has changed it here, to say "Off" afterwards.
+  const [changed, setChanged] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
     // Check again whenever the person comes back: they may have just
-    // allowed (or blocked) notifications in their settings.
+    // allowed (or blocked) notifications in their settings.  Not while
+    // turning on or off: the permission prompt comes and goes meanwhile.
     function check() {
+      if (pendingRef.current) return;
       setSupport(pushSupport());
       currentSubscription()
-        .then((subscription) => !cancelled && setOn(Boolean(subscription) && Notification.permission === "granted"))
-        .catch(() => !cancelled && setOn(false));
+        .then((subscription) => {
+          if (!cancelled && !pendingRef.current) setOn(Boolean(subscription) && Notification.permission === "granted");
+        })
+        .catch(() => !cancelled && !pendingRef.current && setOn(false));
     }
     check();
     refresh();
+    prepare();
     const onVisible = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", check);
@@ -138,10 +149,12 @@ function Notifications({ publicKey }) {
   }, []);
 
   async function toggle() {
-    setBusy(true);
+    const target = on ? "off" : "on";
+    pendingRef.current = target;
+    setPending(target);
     setError(null);
     try {
-      if (on) {
+      if (target === "off") {
         await turnOff();
         setOn(false);
       } else if (await turnOn(publicKey)) {
@@ -149,11 +162,20 @@ function Notifications({ publicKey }) {
       } else {
         setSupport(pushSupport());
       }
+      setChanged(true);
     } catch (e) {
       setError(e.message || "Notifications could not be changed on this device.");
     }
-    setBusy(false);
+    pendingRef.current = null;
+    setPending(null);
   }
+
+  const checked = pending ? pending === "on" : Boolean(on);
+  let status = null;
+  if (pending === "on") status = "Turning on…";
+  else if (pending === "off") status = "Turning off…";
+  else if (on) status = "On for this device.";
+  else if (changed && on === false) status = "Off for this device.";
 
   let body;
   if (!publicKey) {
@@ -175,9 +197,14 @@ function Notifications({ publicKey }) {
       <>
         {error && <p className="error" role="alert">{error}</p>}
         <label className="inline">
-          <input type="checkbox" checked={Boolean(on)} disabled={busy || on === null} onChange={toggle} />
+          <input type="checkbox" checked={checked} disabled={Boolean(pending) || on === null} onChange={toggle} />
           Notify me on this device
         </label>
+        {status && (
+          <p className={`push-status${pending ? " working" : ""}`} role="status">
+            {status}
+          </p>
+        )}
         {platform() === "android" && (
           <p className="hint">
             If Chrome hides a notification as "possible spam", tap <strong>Show notification</strong>, and then{" "}
