@@ -16,7 +16,7 @@ function NamePrompt({ onAdd }) {
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(NAME_PROMPT_DISMISSED) === "1");
   if (dismissed) return null;
   return (
-    <aside className="card name-prompt" role="note">
+    <aside className="card wooden name-prompt" role="note">
       <p>Add your name, so others see who turned the tub on instead of your email address.</p>
       <div className="name-prompt-actions">
         <button className="primary" onClick={onAdd}>Add my name</button>
@@ -84,8 +84,8 @@ export default function App() {
     };
   }, []);
 
-  if (startupError) return <main className="card"><p className="error">{startupError}</p></main>;
-  if (user === undefined) return <main className="card"><p className="muted">Loading…</p></main>;
+  if (startupError) return <main className="card wooden"><p className="error">{startupError}</p></main>;
+  if (user === undefined) return <main className="card wooden"><p className="muted">Loading…</p></main>;
   if (user === null) return <SignIn onSignedIn={async () => setUser(await currentUser())} />;
 
   const current = page === "users" && !user.isAdmin ? "tub" : page;
@@ -129,12 +129,12 @@ export default function App() {
         </main>
       )}
       {current === "help" && (
-        <main className="card">
+        <main className="card wooden">
           <Help />
         </main>
       )}
       {current === "you" && (
-        <main className="card">
+        <main className="card wooden">
           {me ? (
             <YouPanel me={me} onName={(name) => setMe({ ...me, name })} />
           ) : (
@@ -143,7 +143,7 @@ export default function App() {
         </main>
       )}
       {current === "users" && (
-        <main className="card">
+        <main className="card wooden">
           <UsersPanel me={user} />
         </main>
       )}

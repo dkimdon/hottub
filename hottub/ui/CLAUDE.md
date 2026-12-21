@@ -89,6 +89,10 @@ Deploy with `python ../scripts/deploy.py ui test`.
   shared timer (and the API turns the tub off until the timer starts it).
   The current setting's button is highlighted; while a timer waits the
   schedule button ("Scheduled: 104° by 7:00 PM") is highlighted instead.
+- Every tab is a wooden card (`card wooden`), as is the "Add your name"
+  prompt.  Headings sit on the wood with a cream glow; anything longer goes on
+  a light `paper` panel laid on the wood (Help, You, Users), like the History
+  tab's graph and table, so it stays readable.
 - Explanations (changes take a few minutes, the midnight turn-off, timers,
   the tub's own buttons) live on the Help page, not the main screen.
 - Names: the API already puts names in place of emails, so the panels just

@@ -169,9 +169,9 @@ createRoot(document.getElementById("root")).render(
         ))}
       </div>
     </section>
-    <section className="card"><Help /></section>
-    <section className="card"><YouPanel me={{ email: "you@example.com", name: "", push_public_key: "preview" }} onName={() => {}} /></section>
-    <section className="card"><UsersPanel me={me} /></section>
+    <section className="card wooden"><Help /></section>
+    <section className="card wooden"><YouPanel me={{ email: "you@example.com", name: "", push_public_key: "preview" }} onName={() => {}} /></section>
+    <section className="card wooden"><UsersPanel me={me} /></section>
     <SignIn onSignedIn={() => {}} />
   </>
 );

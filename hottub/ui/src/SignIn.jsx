@@ -92,7 +92,7 @@ export default function SignIn({ onSignedIn }) {
   );
 
   return (
-    <main className="card signin">
+    <main className="card wooden signin">
       <img className="signin-art" src="/tub-hot.webp" alt="Ducklings relaxing in a warm wooden tub" width="200" height="177" />
       <h1>CoHo Hot Tub</h1>
 

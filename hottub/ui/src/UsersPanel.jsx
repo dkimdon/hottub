@@ -93,6 +93,7 @@ export default function UsersPanel({ me }) {
   return (
     <>
       <h2>Users</h2>
+      <div className="paper">
       <p className="hint">
         Everyone listed here can control the tub. Admins can also add and remove users.
       </p>
@@ -141,8 +142,9 @@ export default function UsersPanel({ me }) {
           })}
         </ul>
       )}
+      </div>
 
-      <form className="add-user" onSubmit={add}>
+      <form className="add-user paper" onSubmit={add}>
         <h3>Add a user</h3>
         <label>
           Email address

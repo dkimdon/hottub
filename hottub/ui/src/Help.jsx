@@ -5,6 +5,7 @@ export default function Help() {
     <div className="help">
       <h2>Help</h2>
 
+      <div className="paper">
       <h3>Heating the tub</h3>
       <p>
         Tap a temperature under <strong>Heat to</strong> and the tub starts heating to it. Tap{" "}
@@ -53,6 +54,7 @@ export default function Help() {
         A change made with the tub's own buttons replaces whatever was set on this page, and the page shows that it
         was made at the tub. Whoever changes it last wins.
       </p>
+      </div>
     </div>
   );
 }

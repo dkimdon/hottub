@@ -107,6 +107,7 @@ p {
 
 /* Words straight on the wood get a soft cream
    glow that fades into the grain, so they read easily without a box. */
+.card.wooden h1,
 .card.wooden h2,
 .wooden .stats > span,
 .wooden p.muted {
@@ -1049,4 +1050,38 @@ form.you-section button.primary {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+/* Light panels laid on the wood, for the text-heavy tabs (Help, You,
+   Users): like the History tab's graph and table, they keep the page's own
+   colours so long text stays easy to read. */
+.wooden .paper,
+.signin.wooden form {
+  background: var(--surface);
+  color: var(--text);
+  --muted: var(--page-muted);
+  --border: var(--page-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-top: 12px;
+}
+
+.wooden .paper > :first-child,
+.signin.wooden form > :first-child {
+  margin-top: 0;
+}
+
+.wooden .paper > :last-child,
+.signin.wooden form > :last-child {
+  margin-bottom: 0;
+}
+
+/* The "Add your name" prompt: a sentence straight on the wood, with the
+   same cream glow as the headings. */
+.name-prompt.wooden p {
+  display: inline-block;
+  padding: 4px 14px;
+  margin: -4px -6px 12px;
+  background: radial-gradient(closest-side, rgba(255, 244, 225, 0.6), rgba(255, 244, 225, 0.35) 60%, transparent);
+  color: #2b1603;
+  text-shadow: 0 0 3px rgba(255, 242, 220, 0.9), 0 0 8px rgba(255, 242, 220, 0.7);
 }

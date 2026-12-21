@@ -10,7 +10,6 @@ export default function YouPanel({ me, onName }) {
   return (
     <>
       <h2>You</h2>
-      <p className="hint">Signed in as {me.email}.</p>
       <NameForm me={me} onName={onName} />
       <Notifications publicKey={me.push_public_key} />
     </>
@@ -40,7 +39,8 @@ function NameForm({ me, onName }) {
   }
 
   return (
-    <form className="you-section" onSubmit={save}>
+    <form className="you-section paper" onSubmit={save}>
+      <p className="hint">Signed in as {me.email}.</p>
       <h3>Your name</h3>
       <p className="hint">
         Shown instead of your email address: on the Tub and History tabs, and in notifications when you turn the
@@ -189,7 +189,7 @@ function Notifications({ publicKey }) {
   }
 
   return (
-    <section className="you-section">
+    <section className="you-section paper">
       <h3>Notifications</h3>
       <p className="hint">
         A notification when someone else turns the tub on or sets, starts or cancels a timer. Each phone or
