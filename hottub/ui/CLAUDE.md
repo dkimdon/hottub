@@ -29,10 +29,15 @@ src/Thermometer.jsx  SVG thermometer: bubbles while heating; snow cap, icicles
                      and falling snowflakes when the water is cold (below 80 °F)
 src/Snowflake.jsx    snowflake shapes and placements, shared by the frozen
                      thermometer and the frozen ducklings
-src/TubArt.jsx       duckling picture for what the tub is set to do (heating / hot /
-                     waiting; when off: warm (ducklings in towels), or frozen if the last reading is below
+src/TubArt.jsx       picture of today's animals for what the tub is set to do (heating / hot /
+                     waiting; when off: warm (towels on the rim), or frozen if the last reading is below
                      80 °F), beside the thermometer, with CSS animation.  The setting
                      itself is the label by the big temperature (TubPanel)
+src/animals.js       which animals are in the tub today: one a day for everyone,
+                     drawn from the date, changing at 3 AM, never two days running;
+                     new animals arrive one a week from ARRIVALS_START (penguins
+                     last).  null = all arrived; deploy.py will not deploy the UI
+                     to live until it is set
 src/temperatureColours.jsx  colour scale (icy white → blue → purple → red)
                      shared by the thermometer and the graph
 src/preview.jsx      development only: every screen with made-up data
@@ -44,11 +49,14 @@ src/styles.css       all styling; light and dark from the system setting
 src/ui.test.jsx      component tests (vitest + Testing Library)
 src/app.test.jsx     the whole app starting up: catches a blank-page crash
 src/features.test.jsx  thermometer marker/bubbles, forecast, stats, heat control timer
-art/                 duckling artwork masters (Gemini, 1024 px, white background;
-                     make_images.ps1 cuts the background away)
+art/                 artwork masters (Gemini, white background; make_images.ps1
+                     cuts the background away): the ducklings as tub-*.jpg, each
+                     other animal as <animal>/sheet.jpg, five pictures in a 3 x 2
+                     grid.  PROMPTS.md and reference-sheet.jpg make a new sheet
 scripts/webp.mjs     turns the cut-out tub pictures into WebP (dev only; uses
                      the sharp dev dependency)
-public/              pictures (tub-*.webp, about 40 KB each) and icons, made from
+public/              pictures (tub-*.webp for the ducklings, <animal>/tub-*.webp
+                     for the others, about 40 KB each) and icons, made from
                      art/ by ../scripts/make_images.ps1,
                      and manifest.json, for the browser tab and "Add to Home Screen"
 ```

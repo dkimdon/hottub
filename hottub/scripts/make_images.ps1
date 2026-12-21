@@ -11,6 +11,9 @@
 #   tub-waiting.jpg  asleep, alarm clock
 #   tub-warm.jpg     off but still warm: towels on the rim, steam, still water
 #   wood.jpg         wood-stave texture for the header and the card rim
+#   <animal>/sheet.jpg  another animal's five pictures in one grid (see the
+#                    end of this script and ui/art/PROMPTS.md); these go to
+#                    ui/public/<animal>/tub-*.webp
 #
 # This writes into ui/public/:
 #
@@ -164,3 +167,68 @@ foreach ($icon in @(@("apple-touch-icon.png", 180, 0.06), @("icon-192.png", 192,
     Report "$public\$file"
 }
 foreach ($bmp in $cut.Values) { $bmp.Dispose() }
+
+# The other animals.  Each has a folder in ui/art/ holding sheet.jpg: the
+# five pictures in a 3 x 2 grid on white (see ui/art/PROMPTS.md), in the order
+# below, bottom-right empty.  A tub-<state>.jpg in the folder replaces that
+# picture from the sheet.  Each animal's pictures are cropped to their own
+# union box and fitted into the same $outW x $outH as the ducklings', so the
+# page does not jump; they go to ui/public/<animal>/.
+$states = "tub-heating", "tub-hot", "tub-warm", "tub-off", "tub-waiting"
+foreach ($dir in Get-ChildItem $art -Directory) {
+    $animal = $dir.Name
+    $sheetPath = Join-Path $dir.FullName "sheet.jpg"
+    $sheet = if (Test-Path $sheetPath) { [System.Drawing.Image]::FromFile($sheetPath) } else { $null }
+    if (-not $sheet -and -not (Get-ChildItem $dir.FullName -Filter "tub-*.jpg")) { continue }
+    # Cell size: from the sheet, or failing that a square.
+    $cw = if ($sheet) { [int][Math]::Floor($sheet.Width / 3) } else { 1024 }
+    $ch = if ($sheet) { [int][Math]::Floor($sheet.Height / 2) } else { 1024 }
+    $cells = @{}
+    $abox = $null
+    for ($i = 0; $i -lt $states.Count; $i++) {
+        $name = $states[$i]
+        $single = Join-Path $dir.FullName "$name.jpg"
+        $bmp, $g = New-Canvas $cw $ch
+        $g.Clear([System.Drawing.Color]::White)
+        if (Test-Path $single) {
+            # One picture of its own, fitted into a cell.
+            $src = [System.Drawing.Image]::FromFile($single)
+            $s = [Math]::Min($cw / $src.Width, $ch / $src.Height)
+            $w = [int]($src.Width * $s); $h = [int]($src.Height * $s)
+            $g.DrawImage($src, [int](($cw - $w) / 2), [int](($ch - $h) / 2), $w, $h); $src.Dispose()
+        } elseif ($sheet) {
+            $from = New-Object System.Drawing.Rectangle (($i % 3) * $cw), ([Math]::Floor($i / 3) * $ch), $cw, $ch
+            $g.DrawImage($sheet, (New-Object System.Drawing.Rectangle 0, 0, $cw, $ch), $from, [System.Drawing.GraphicsUnit]::Pixel)
+        } else {
+            $g.Dispose(); $bmp.Dispose(); "skipping $animal/$name (no picture)"; continue
+        }
+        $g.Dispose()
+        $r = [Cutout]::RemoveWhite($bmp)
+        if ($r.Left -le 1 -or $r.Top -le 1 -or $r.Right -ge $cw - 1 -or $r.Bottom -ge $ch - 1) {
+            Write-Warning "$animal/$name reaches the edge of its cell: is the sheet a clean 3 x 2 grid?"
+        }
+        $abox = if ($abox) { [System.Drawing.Rectangle]::Union($abox, $r) } else { $r }
+        $cells[$name] = $bmp
+    }
+    if ($sheet) { $sheet.Dispose() }
+    $abox = [System.Drawing.Rectangle]::FromLTRB([Math]::Max(0, $abox.Left - $pad), [Math]::Max(0, $abox.Top - $pad),
+        [Math]::Min($cw, $abox.Right + $pad), [Math]::Min($ch, $abox.Bottom + $pad))
+    # Fit the box into the ducklings' frame, centred, keeping its shape.
+    $s = [Math]::Min($outW / $abox.Width, $outH / $abox.Height)
+    $w = [int]($abox.Width * $s); $h = [int]($abox.Height * $s)
+    $to = New-Object System.Drawing.Rectangle ([int](($outW - $w) / 2)), ([int]($outH - $h)), $w, $h   # sits on the bottom, like the ducklings
+    $atmp = Join-Path $tmp $animal
+    New-Item -ItemType Directory -Force $atmp | Out-Null
+    Remove-Item "$atmp\*.png" -ErrorAction SilentlyContinue
+    foreach ($name in $cells.Keys) {
+        $out, $g = New-Canvas $outW $outH
+        $g.DrawImage($cells[$name], $to, $abox, [System.Drawing.GraphicsUnit]::Pixel)
+        $g.Dispose(); $cells[$name].Dispose()
+        $out.Save("$atmp\$name.png", [System.Drawing.Imaging.ImageFormat]::Png); $out.Dispose()
+    }
+    $adir = Join-Path $public $animal
+    New-Item -ItemType Directory -Force $adir | Out-Null
+    "-- $animal"
+    node (Join-Path $root "ui\scripts\webp.mjs") $atmp $adir
+    if ($LASTEXITCODE -ne 0) { throw "webp.mjs failed for $animal" }
+}

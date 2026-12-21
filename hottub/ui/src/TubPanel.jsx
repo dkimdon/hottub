@@ -4,6 +4,7 @@ import { aboutWhen, ago, secondsSince } from "./format";
 import HeatControl from "./HeatControl";
 import Thermometer from "./Thermometer";
 import TubArt, { artState, isCold } from "./TubArt";
+import { todaysAnimal } from "./animals";
 
 const REFRESH_MS = 30_000;
 const STALE_SECONDS = 30 * 60;
@@ -151,7 +152,7 @@ export default function TubPanel({ onTub }) {
             heating={Boolean(tub.heating)}
             frozen={isCold(tub)}
           />
-          <TubArt state={artState(tub)} />
+          <TubArt state={artState(tub)} animal={todaysAnimal()} />
           <div>
             <p className="temperature">
               {temperature === null ? "—" : `${temperature}°F`}

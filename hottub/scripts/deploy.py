@@ -460,6 +460,12 @@ def main():
     os.environ["AWS_REGION"] = args.region
 
     changes_live = args.env == "live" and args.action in ("stack", "ui", "all")
+    # On live, the animals arrive one a week from a start date; until it is
+    # set, every animal shows at once and the surprise is spent.
+    if (args.env == "live" and args.action in ("ui", "all")
+            and "ARRIVALS_START = null" in (UI_DIR / "src" / "animals.js").read_text(encoding="utf-8")):
+        sys.exit("Set ARRIVALS_START in ui/src/animals.js (the day the animals start arriving) "
+                 "before deploying the UI to live.")
     if changes_live and not args.yes:
         if input("This changes the LIVE system. Type 'live' to continue: ").strip() != "live":
             sys.exit("Cancelled")

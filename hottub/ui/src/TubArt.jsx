@@ -1,10 +1,12 @@
-// The duckling picture in the status card, to the right of the thermometer, one per state, with a little
-// animation on top: kettle steam and ripples while heating, bubbles when
-// hot, nothing when off but still warm (ducklings in towels), snow when off and cold,
-// floating z's while a timer waits.  The pictures
-// are in public/ (made by ../scripts/make_images.ps1); the animation is CSS
+// The picture in the status card, to the right of the thermometer, one per
+// state, of today's animals (see animals.js), with a little animation on top:
+// kettle steam and ripples while heating (ducklings only), bubbles when hot,
+// nothing when off but still warm, snow when off and cold, floating z's while
+// a timer waits.  The pictures are in public/ (ducklings) and
+// public/<animal>/ (made by ../scripts/make_images.ps1); the animation is CSS
 // and stops for people who ask their phone for reduced motion.
 
+import { ANIMALS } from "./animals";
 import { FlakeShape, TUB_FLAKES } from "./Snowflake";
 
 const ART = {
@@ -71,13 +73,40 @@ const EFFECTS = {
   )),
 };
 
-export default function TubArt({ state }) {
-  const [src, alt] = ART[state];
+// The other animals' pictures, described the same way for each.
+const OTHER_ALT = {
+  heating: "with a steaming kettle pouring into the tub",
+  hot: "in a warm, bubbly wooden tub",
+  warm: "by a still, steaming tub, the heater off",
+  off: "in a frozen tub with icicles",
+  waiting: "asleep in the tub, an alarm clock on the rim",
+};
+
+export default function TubArt({ state, animal = ANIMALS[0] }) {
+  const ducklings = animal.dir === "";
+  const [file, duckAlt] = ART[state];
+  const alt = ducklings ? duckAlt : `${animal.plural} ${OTHER_ALT[state]}`;
+  // The kettle steam and ripples are placed for the ducklings' kettle; the
+  // other animals' pictures draw their own steam.
+  const effects = state === "heating" && !ducklings ? null : EFFECTS[state];
   return (
-    <div className={`tub-art tub-art-${state}`} data-state={state}>
-      <img src={`/${src}`} alt={alt} width="500" height="443" />
+    <div className={`tub-art tub-art-${state}`} data-state={state} data-animal={animal.id}>
+      <img
+        key={`${animal.id}-${state}`}
+        src={`/${animal.dir}${file}`}
+        alt={alt}
+        width="500"
+        height="443"
+        // A missing picture falls back to the ducklings'.
+        onError={(e) => {
+          if (!ducklings && !e.currentTarget.dataset.fallback) {
+            e.currentTarget.dataset.fallback = "1";
+            e.currentTarget.src = `/${file}`;
+          }
+        }}
+      />
       <div className="art-effects" aria-hidden="true">
-        {EFFECTS[state]}
+        {effects}
       </div>
     </div>
   );

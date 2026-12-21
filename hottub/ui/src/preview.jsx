@@ -9,6 +9,7 @@ import HistoryPanel from "./HistoryPanel";
 import SignIn from "./SignIn";
 import Thermometer from "./Thermometer";
 import TubArt from "./TubArt";
+import { ANIMALS, todaysAnimal } from "./animals";
 import TubFooter from "./TubFooter";
 import TubPanel from "./TubPanel";
 import UsersPanel from "./UsersPanel";
@@ -157,17 +158,23 @@ createRoot(document.getElementById("root")).render(
     <TubAndHistory />
     <section className="card">
       <h2>Every picture</h2>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
-        {["heating", "hot", "warm", "off", "waiting"].map((s) => (
-          <div key={s} style={{ textAlign: "center" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Thermometer value={s === "off" ? 68 : 101} setpoint={s === "off" ? null : 104} heating={s === "heating"} frozen={s === "off"} />
-              <TubArt state={s} />
-            </div>
-            <span className="muted">{s}</span>
+      <p className="muted">Today's animals: {todaysAnimal().plural}</p>
+      {ANIMALS.map((animal) => (
+        <div key={animal.id}>
+          <h3>{animal.plural}</h3>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+            {["heating", "hot", "warm", "off", "waiting"].map((s) => (
+              <div key={s} style={{ textAlign: "center" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Thermometer value={s === "off" ? 68 : 101} setpoint={s === "off" ? null : 104} heating={s === "heating"} frozen={s === "off"} />
+                  <TubArt state={s} animal={animal} />
+                </div>
+                <span className="muted">{s}</span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
     </section>
     <section className="card wooden"><Help /></section>
     <section className="card wooden"><YouPanel me={{ email: "you@example.com", name: "", push_public_key: "preview" }} onName={() => {}} /></section>

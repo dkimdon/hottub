@@ -10,6 +10,7 @@ import HistoryPanel from "./HistoryPanel";
 import { timeChoices } from "./HeatControl";
 import Thermometer from "./Thermometer";
 import TubArt, { artState } from "./TubArt";
+import { ANIMALS, animalDay, animalOn, arrived } from "./animals";
 import TubPanel from "./TubPanel";
 
 vi.mock("./api");
@@ -222,5 +223,55 @@ describe("Duckling picture", () => {
     expect(screen.getByRole("img", { name: /frozen tub/ }).getAttribute("src")).toBe("/tub-off.webp");
     expect(container.querySelector(".art-effects").getAttribute("aria-hidden")).toBe("true");
     expect(container.querySelectorAll(".art-snow").length).toBe(10);
+  });
+
+  it("shows another animal's picture from its folder, without the ducklings' kettle steam", () => {
+    const penguins = ANIMALS.find((a) => a.id === "penguins");
+    const { container } = render(<TubArt state="heating" animal={penguins} />);
+    expect(screen.getByRole("img", { name: /Penguin chicks with a steaming kettle/ }).getAttribute("src")).toBe(
+      "/penguins/tub-heating.webp",
+    );
+    expect(container.querySelectorAll(".art-steam").length).toBe(0);
+  });
+});
+
+describe("Today's animals", () => {
+  const ids = (list) => list.map((a) => a.id);
+  const at = (y, m, d, h, min = 0) => new Date(y, m - 1, d, h, min);
+
+  it("change at 3 AM, not midnight", () => {
+    expect(animalDay(at(2027, 3, 9, 2, 59))).toBe(animalDay(at(2027, 3, 8, 12)));
+    expect(animalDay(at(2027, 3, 9, 3, 0))).toBe(animalDay(at(2027, 3, 8, 12)) + 1);
+  });
+
+  it("are the same for everyone, and never the same two days running", () => {
+    const start = animalDay(at(2027, 1, 1, 12));
+    for (let day = start; day < start + 400; day++) {
+      expect(animalOn(day)).toBe(animalOn(day));
+      expect(animalOn(day + 1)).not.toBe(animalOn(day));
+    }
+  });
+
+  it("give every animal an equal share once all have arrived", () => {
+    const counts = {};
+    const start = animalDay(at(2027, 1, 1, 12));
+    for (let day = start; day < start + 7000; day++) counts[animalOn(day).id] = (counts[animalOn(day).id] || 0) + 1;
+    expect(Object.keys(counts).length).toBe(7);
+    for (const n of Object.values(counts)) expect(Math.abs(n - 1000)).toBeLessThan(120);
+  });
+
+  it("arrive one a week, penguins last", () => {
+    const first = animalDay(at(2027, 1, 4, 12));
+    expect(ids(arrived(first - 1, "2027-01-04"))).toEqual(["ducklings"]);
+    expect(ids(arrived(first, "2027-01-04"))).toEqual(["ducklings", "puppies"]);
+    expect(ids(arrived(first + 6, "2027-01-04"))).toEqual(["ducklings", "puppies"]);
+    expect(ids(arrived(first + 7, "2027-01-04"))).toEqual(["ducklings", "puppies", "kittens"]);
+    expect(arrived(first + 34, "2027-01-04").length).toBe(6);
+    expect(ids(arrived(first + 35, "2027-01-04")).at(-1)).toBe("penguins");
+    // Only arrived animals are drawn, and the first week alternates the two.
+    for (let day = first; day < first + 35; day++) expect(animalOn(day, "2027-01-04").id).not.toBe("penguins");
+    expect(ids([0, 1, 2, 3].map((i) => animalOn(first + i, "2027-01-04")))).toEqual(
+      ids([0, 1, 2, 3].map((i) => (i % 2 ? animalOn(first + 1, "2027-01-04") : animalOn(first, "2027-01-04")))),
+    );
   });
 });
