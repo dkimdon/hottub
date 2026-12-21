@@ -22,7 +22,7 @@ export const ANIMALS = [
 // each later animal arrives a week after the one before.  Set it to the day
 // this goes live.  null means every animal has arrived (test and preview,
 // before then); deploy.py refuses to deploy the UI to live while it is null.
-export const ARRIVALS_START = null;
+export const ARRIVALS_START = "2026-12-20";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CHANGES_AT_HOUR = 3;
