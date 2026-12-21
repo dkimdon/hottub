@@ -54,7 +54,7 @@ describe("TubPanel", () => {
     render(<TubPanel />);
 
     expect(await screen.findByText("101°F")).toBeTruthy();
-    expect(screen.getByText("heating")).toBeTruthy();
+    expect(screen.getByText("Heating to 104°")).toBeTruthy();
     expect(screen.getByText(/set to heat to or maintain 104 °F/)).toBeTruthy();
     expect(screen.getByText(/last change was made by pat@example.com, 10 minutes ago/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -457,5 +457,49 @@ describe("SignIn", () => {
 
     expect(auth.finishReset).toHaveBeenCalledWith("pat@example.com", "123456", "MyOwnPass1");
     await waitFor(() => expect(onSignedIn).toHaveBeenCalled());
+  });
+});
+
+describe("TubPanel: setting and water shown separately", () => {
+  const picture = (container) => container.querySelector(".tub-art").dataset.state;
+  const frozen = (container) => container.querySelector(".thermometer").classList.contains("frozen");
+
+  it("off but still hot: warm ducklings, no ice", async () => {
+    api.getTub.mockResolvedValue(tubState({ setpoint: "off", heating: false, current_temperature: 106 }));
+    const { container } = render(<TubPanel />);
+    expect((await screen.findByText("Off", { selector: ".badge" }))).toBeTruthy();
+    expect(picture(container)).toBe("warm");
+    expect(frozen(container)).toBe(false);
+  });
+
+  it("off and cold: frozen ducklings and thermometer", async () => {
+    api.getTub.mockResolvedValue(tubState({ setpoint: "off", heating: false, current_temperature: 62 }));
+    const { container } = render(<TubPanel />);
+    await screen.findByText("Off", { selector: ".badge" });
+    expect(picture(container)).toBe("off");
+    expect(frozen(container)).toBe(true);
+  });
+
+  it("uses the last reading even when it is old", async () => {
+    api.getTub.mockResolvedValue(tubState({
+      setpoint: "off", heating: false, current_temperature: 101, temperature_measured_at: minutesAgo(600),
+    }));
+    const { container } = render(<TubPanel />);
+    await screen.findByText("Off", { selector: ".badge" });
+    expect(picture(container)).toBe("warm");
+  });
+
+  it("holding a temperature, and waiting for a timer", async () => {
+    api.getTub.mockResolvedValue(tubState({ heating: false, current_temperature: 104 }));
+    render(<TubPanel />);
+    expect(await screen.findByText("Holding 104°")).toBeTruthy();
+    cleanup();
+
+    api.getTub.mockResolvedValue(tubState({
+      setpoint: "off", heating: false,
+      timer: { setpoint: "105", ready_at: new Date(Date.now() + 3 * 3600_000).toISOString(), starts_at: null },
+    }));
+    render(<TubPanel />);
+    expect(await screen.findByText(/^Timer: 105° by /)).toBeTruthy();
   });
 });

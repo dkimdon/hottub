@@ -26,11 +26,13 @@ public/sw.js         service worker: shows pushed notifications, opens the app
 src/TubFooter.jsx    under the tub card: phrases about soaking with friends
                      (change every 9 s, or tap) and the only Sign out
 src/Thermometer.jsx  SVG thermometer: bubbles while heating; snow cap, icicles
-                     and falling snowflakes when the tub is off
+                     and falling snowflakes when the water is cold (below 80 °F)
 src/Snowflake.jsx    snowflake shapes and placements, shared by the frozen
                      thermometer and the frozen ducklings
-src/TubArt.jsx       duckling picture for the tub's state (heating / hot / off /
-                     waiting), beside the thermometer, with CSS animation
+src/TubArt.jsx       duckling picture for what the tub is set to do (heating / hot /
+                     waiting; when off: warm (ducklings in towels), or frozen if the last reading is below
+                     80 °F), beside the thermometer, with CSS animation.  The setting
+                     itself is the label by the big temperature (TubPanel)
 src/temperatureColours.jsx  colour scale (icy white → blue → purple → red)
                      shared by the thermometer and the graph
 src/preview.jsx      development only: every screen with made-up data

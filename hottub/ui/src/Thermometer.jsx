@@ -12,8 +12,8 @@ const BOTTOM = 150;
 // The column is a gradient fixed to the scale, so a hot tub shows the whole
 // range of colours.  The bulb stays white.  A marker on the left points at
 // the setpoint, and bubbles rise in the column while the heater is on.  When
-// the tub is off it is frozen like the ducklings: a snow cap, icicles and
-// falling snowflakes.
+// the water is cold (TubArt.isCold) it is frozen like the ducklings: a snow
+// cap, icicles and falling snowflakes.
 
 // Horizontal position, start delay (s) and radius of the bubbles.
 const BUBBLES = [
@@ -68,7 +68,7 @@ export default function Thermometer({ value, setpoint = null, heating = false, f
   let label = known ? `Water temperature ${value} degrees Fahrenheit` : "Water temperature unknown";
   if (target !== null) label += `, set to ${target}`;
   if (known && heating) label += ", heating";
-  if (frozen) label += ", off";
+  if (frozen) label += ", cold";
 
   return (
     <svg className={frozen ? "thermometer frozen" : "thermometer"} viewBox="0 0 90 190" role="img" aria-label={label}>

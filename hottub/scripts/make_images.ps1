@@ -9,6 +9,7 @@
 #   tub-heating.jpg  a duckling pouring a steaming kettle in
 #   tub-off.jpg      frozen, icicles, hats and scarves
 #   tub-waiting.jpg  asleep, alarm clock
+#   tub-warm.jpg     off but still warm: towels on the rim, steam, still water
 #   wood.jpg         wood-stave texture for the header and the card rim
 #
 # This writes into ui/public/:
@@ -110,7 +111,7 @@ function Report($path) { "{0,-22} {1,8:N0} bytes" -f (Split-Path -Leaf $path), (
 # tub sits in the same place whichever picture is showing.
 $cut = @{}
 $box = $null
-foreach ($name in "tub-hot", "tub-heating", "tub-off", "tub-waiting") {
+foreach ($name in "tub-hot", "tub-heating", "tub-off", "tub-waiting", "tub-warm") {
     if (-not (Test-Path "$art\$name.jpg")) { "skipping $name (no master)"; continue }
     $src = [System.Drawing.Image]::FromFile("$art\$name.jpg")
     $bmp, $g = New-Canvas 1024 1024

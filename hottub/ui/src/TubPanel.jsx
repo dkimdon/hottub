@@ -3,7 +3,7 @@ import { getTub } from "./api";
 import { aboutWhen, ago, secondsSince } from "./format";
 import HeatControl from "./HeatControl";
 import Thermometer from "./Thermometer";
-import TubArt, { artState } from "./TubArt";
+import TubArt, { artState, isCold } from "./TubArt";
 
 const REFRESH_MS = 30_000;
 const STALE_SECONDS = 30 * 60;
@@ -58,6 +58,22 @@ function readySentence(tub, now) {
     return `It should reach ${target} within a few minutes.`;
   }
   return `It should reach ${target} at about ${aboutWhen(estimate.ready_at, now)}${basis ? `, ${basis}` : ""}.`;
+}
+
+// What the tub is set to do, beside the big temperature, so neither the
+// temperature nor the picture has to say it: "Off", "Heating to 104°",
+// "Holding 104°", "Timer: 104° by 7:00 PM".
+function settingLabel(tub, now) {
+  let text;
+  let kind = "";
+  if (tub.timer) text = `Timer: ${tub.timer.setpoint}° by ${aboutWhen(tub.timer.ready_at, now)}`;
+  else if (!tub.setpoint) return null;
+  else if (tub.setpoint === "off") text = "Off";
+  else if (tub.heating) {
+    text = `Heating to ${tub.setpoint}°`;
+    kind = " heating";
+  } else text = `Holding ${tub.setpoint}°`;
+  return <span className={`badge setting${kind}`}>{text}</span>;
 }
 
 // Why the readings might not be trustworthy, or null if all is well.
@@ -133,13 +149,13 @@ export default function TubPanel({ onTub }) {
             value={temperature}
             setpoint={tub.setpoint && tub.setpoint !== "off" ? Number(tub.setpoint) : null}
             heating={Boolean(tub.heating)}
-            frozen={artState(tub) === "off"}
+            frozen={isCold(tub)}
           />
           <TubArt state={artState(tub)} />
           <div>
             <p className="temperature">
               {temperature === null ? "—" : `${temperature}°F`}
-              {tub.heating && <span className="badge heating">heating</span>}
+              {settingLabel(tub, now)}
             </p>
             <ul className="status-lines">
               <li>

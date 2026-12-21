@@ -158,7 +158,7 @@ createRoot(document.getElementById("root")).render(
     <section className="card">
       <h2>Every picture</h2>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
-        {["heating", "hot", "off", "waiting"].map((s) => (
+        {["heating", "hot", "warm", "off", "waiting"].map((s) => (
           <div key={s} style={{ textAlign: "center" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Thermometer value={s === "off" ? 68 : 101} setpoint={s === "off" ? null : 104} heating={s === "heating"} frozen={s === "off"} />

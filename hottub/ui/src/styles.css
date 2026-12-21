@@ -1089,3 +1089,10 @@ form.you-section button.primary {
   color: #2b1603;
   text-shadow: 0 0 3px rgba(255, 242, 220, 0.9);
 }
+/* The setting beside the big temperature ("Off", "Heating to 104°"…): it
+   may be long, so it goes on its own line on narrow screens. */
+.badge.setting {
+  font-size: 0.9rem;
+  vertical-align: middle;
+  white-space: nowrap;
+}

@@ -68,9 +68,9 @@ describe("Thermometer", () => {
     expect(container.querySelector(".thermometer-icicle")).toBeNull();
   });
 
-  it("is frozen when the tub is off", () => {
+  it("is frozen when the water is cold", () => {
     const { container } = render(<Thermometer value={70} frozen />);
-    expect(screen.getByRole("img", { name: /70 degrees Fahrenheit, off/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /70 degrees Fahrenheit, cold/ })).toBeTruthy();
     expect(container.querySelector(".thermometer-snowcap")).toBeTruthy();
     expect(container.querySelectorAll(".thermometer-icicle").length).toBeGreaterThan(0);
     expect(container.querySelectorAll(".snowflake").length).toBeGreaterThan(0);
@@ -208,8 +208,12 @@ describe("Duckling picture", () => {
     const base = { setpoint: "104", heating: true, timer: null };
     expect(artState(base)).toBe("heating");
     expect(artState({ ...base, heating: false })).toBe("hot");
-    expect(artState({ ...base, setpoint: "off", heating: false })).toBe("off");
-    expect(artState({ ...base, setpoint: null })).toBe("off");
+    // Off: frozen only when the water is cold (below 80 °F), by the last reading.
+    expect(artState({ ...base, setpoint: "off", heating: false, current_temperature: 106 })).toBe("warm");
+    expect(artState({ ...base, setpoint: "off", heating: false, current_temperature: 80 })).toBe("warm");
+    expect(artState({ ...base, setpoint: "off", heating: false, current_temperature: 79.5 })).toBe("off");
+    expect(artState({ ...base, setpoint: "off", current_temperature: null })).toBe("warm");
+    expect(artState({ ...base, setpoint: null, current_temperature: 60 })).toBe("off");
     expect(artState({ ...base, setpoint: "off", timer: { setpoint: "104" } })).toBe("waiting");
   });
 
