@@ -14,6 +14,8 @@ import re
 import boto3
 from botocore.exceptions import ClientError
 
+import notify
+import people
 from common import ApiError, json_body, respond
 
 COGNITO = boto3.client("cognito-idp")
@@ -46,9 +48,10 @@ def list_users(event, user):
     ):
         admins.update(u["Username"] for u in page["Users"])
 
+    names = people.all_names()
     users = []
     for page in COGNITO.get_paginator("list_users").paginate(UserPoolId=USER_POOL_ID):
-        users.extend(_user_view(u, u["Username"] in admins) for u in page["Users"])
+        users.extend(_user_view(u, u["Username"] in admins, names) for u in page["Users"])
     users.sort(key=lambda u: u["email"].lower())
     return respond(200, {"users": users})
 
@@ -91,26 +94,44 @@ def delete_user(event, user):
     if username == user["username"]:
         raise ApiError(400, "You cannot delete your own account")
     with _not_found():
+        email = _email_of(username)
         COGNITO.admin_delete_user(UserPoolId=USER_POOL_ID, Username=username)
+    # Their devices stop being notified.  Their name is kept: the history
+    # still shows who made each change.
+    notify.remove_person(email)
     print(f"{user['email']} deleted user {username}")
     return respond(200, {"deleted": username})
 
 
 def update_user(event, user):
-    """Grant or revoke admin rights."""
+    """Grant or revoke admin rights, and/or set someone's name.
+
+    Body: {"admin": bool} and/or {"name": "..."} ("" = show their email)."""
     username = _target(event)
-    make_admin = json_body(event).get("admin")
-    if not isinstance(make_admin, bool):
+    body = json_body(event)
+    if "admin" not in body and "name" not in body:
+        raise ApiError(400, "Give 'admin' or 'name'")
+    make_admin = body.get("admin")
+    if "admin" in body and not isinstance(make_admin, bool):
         raise ApiError(400, "'admin' must be true or false")
-    if not make_admin and username == user["username"]:
+    if make_admin is False and username == user["username"]:
         # Guarantees there is always at least one admin left.
         raise ApiError(400, "You cannot remove your own admin rights")
+    name = people.clean(body["name"]) if "name" in body else None
 
-    change = COGNITO.admin_add_user_to_group if make_admin else COGNITO.admin_remove_user_from_group
+    result = {"username": username}
     with _not_found():
-        change(UserPoolId=USER_POOL_ID, Username=username, GroupName=ADMIN_GROUP)
-    print(f"{user['email']} set admin={make_admin} for user {username}")
-    return respond(200, {"username": username, "admin": make_admin})
+        email = _email_of(username)
+        if make_admin is not None:
+            change = COGNITO.admin_add_user_to_group if make_admin else COGNITO.admin_remove_user_from_group
+            change(UserPoolId=USER_POOL_ID, Username=username, GroupName=ADMIN_GROUP)
+            print(f"{user['email']} set admin={make_admin} for user {username}")
+            result["admin"] = make_admin
+    if name is not None:
+        people.set_name(email, name)
+        print(f"{user['email']} set the name of {email} to {name!r}")
+        result["name"] = name
+    return respond(200, result)
 
 
 def reset_password(event, user):
@@ -149,13 +170,23 @@ def _target(event) -> str:
     return username
 
 
-def _user_view(cognito_user: dict, admin: bool) -> dict:
-    attributes = cognito_user.get("Attributes") or cognito_user.get("UserAttributes") or []
-    email = next((a["Value"] for a in attributes if a["Name"] == "email"), "")
+def _email_of(username: str) -> str:
+    """The email of an existing user; Cognito raises UserNotFoundException."""
+    found = COGNITO.admin_get_user(UserPoolId=USER_POOL_ID, Username=username)
+    return _email(found.get("UserAttributes") or [])
+
+
+def _email(attributes) -> str:
+    return next((a["Value"] for a in attributes if a["Name"] == "email"), "")
+
+
+def _user_view(cognito_user: dict, admin: bool, names: dict = None) -> dict:
+    email = _email(cognito_user.get("Attributes") or cognito_user.get("UserAttributes") or [])
     created = cognito_user.get("UserCreateDate")
     return {
         "username": cognito_user["Username"],
         "email": email,
+        "name": (names or {}).get(email, ""),
         "admin": admin,
         # CONFIRMED, FORCE_CHANGE_PASSWORD (invited, never signed in),
         # RESET_REQUIRED (password reset pending)

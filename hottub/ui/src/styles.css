@@ -1018,3 +1018,35 @@ td {
 .add-user {
   padding-top: 4px;
 }
+
+/* The You tab: name, then notifications. */
+.you-section h3 {
+  margin: 20px 0 0;
+  font-size: 1rem;
+}
+
+.you-section p {
+  margin: 0;
+}
+
+section.you-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+form.you-section button.primary {
+  align-self: flex-start;
+}
+
+/* "Add your name…" above the tub card, until it is done or dismissed. */
+.name-prompt p {
+  margin: 0 0 10px;
+}
+
+.name-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

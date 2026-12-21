@@ -19,7 +19,7 @@ from moto import mock_aws
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "function"))
 
 OPERATOR_KEY = "test-operator-key"
-MODULES = ("handler", "tub", "users", "history", "common")
+MODULES = ("handler", "tub", "users", "history", "common", "people", "notify", "webpush")
 
 
 class ApiTestCase(unittest.TestCase):

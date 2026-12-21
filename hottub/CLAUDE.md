@@ -58,6 +58,16 @@ control logic must be made in both, with tests in both.
   Pacific, as the old system did: the tub cannot be left on during that hour.
 - **History**: every setpoint change (kept 400 days) and temperature reading
   (kept 35 days) is logged to a second DynamoDB table and shown in the UI.
+- **Names**: each person may set a display name (You tab; admins can set
+  anyone's in the Users tab).  The API stores emails and shows names in their
+  place; someone without a name is shown by email.
+- **Notifications** (Web Push): each person may turn them on per device (You
+  tab).  Turning the tub on in the app, and setting, starting or cancelling a
+  timer, notify everyone else who has them on; the panel and the nightly
+  turn-off do not.  On iPhone/iPad this needs the app added to the Home Screen
+  (iOS 16.4+).  The signing key pair (VAPID) is in SSM at
+  `/hottub/<env>/vapid-private-key` and `vapid-public-key`.  See
+  `api/function/notify.py`.
 - **Domain names**: live only, `hottub.cohoecovillage.org`; test is a sandbox
   at its CloudFront address.  CloudFront will not attach the name while public
   DNS points at another distribution, so the `hottub` CNAME must point at
@@ -90,7 +100,7 @@ the user has asked for it in this session and said which AWS credentials to use.
 ```bash
 cd operator && python -m unittest discover -s tests -p "test_[cm]*.py"   # no hardware needed
 cd operator-ruby && ruby test_operator.rb           # needs the balboa_worldwide_app gem (see its CLAUDE.md)
-cd api && python -m unittest discover -s tests       # needs: pip install -r requirements-dev.txt
+cd api && python -m unittest discover -s tests       # needs: pip install -r requirements-dev.txt (deploy.py needs it too)
 cd ui && npm test
 ```
 

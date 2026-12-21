@@ -44,7 +44,9 @@ from botocore.exceptions import ClientError
 
 import estimate
 import history
-from common import ApiError, json_body, now, respond
+import notify
+import people
+from common import ApiError, json_body, now, pacific, respond
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 KEY = {"id": "tub"}
@@ -73,10 +75,11 @@ TEMPERATURE_RANGES = {"high", "low"}
 def get_tub(event, user):
     item = _read()
     setpoint = _setpoint(_desired(item))
+    names = _names()
     return respond(200, {
         "setpoint": setpoint,
         "setpoint_changed_at": item.get("setpoint_changed_at"),
-        "setpoint_changed_by": item.get("setpoint_changed_by"),
+        "setpoint_changed_by": people.display(item.get("setpoint_changed_by"), names),
         "setpoint_source": item.get("setpoint_source"),
         "current_temperature": item.get("current_temperature"),
         "temperature_measured_at": item.get("temperature_measured_at"),
@@ -85,7 +88,7 @@ def get_tub(event, user):
         "operator_last_seen_at": item.get("operator_last_seen_at"),
         "allowed_setpoints": ALLOWED_SETPOINTS,
         "heating_estimate": _heating_estimate(item, setpoint),
-        "timer": _timer_view(item, datetime.now(timezone.utc)),
+        "timer": _timer_view(item, datetime.now(timezone.utc), names),
     })
 
 
@@ -156,12 +159,19 @@ def put_setpoint(event, user):
     else:
         desired = {"heating_mode": "ready", "temperature_range": "high", "set_temperature": int(raw)}
 
+    before = _setpoint(_desired(_read()))
     changed_at = _set_desired(desired, source="ui", changed_by=user["email"])
     _remove_timer()  # one request at a time: this replaces any timer
+    who = _name(user["email"])
+    if raw != "off" and before in (None, "off"):
+        # Turned on.  (A new temperature while it is already on says nothing.)
+        item = _read()
+        ready = notify.ready_time(_heating_estimate(item, raw), item.get("current_temperature"), raw)
+        notify.queue(notify.turned_on(who, int(raw), ready), not_to=user["email"])
     return respond(200, {
         "setpoint": raw,
         "setpoint_changed_at": changed_at,
-        "setpoint_changed_by": user["email"],
+        "setpoint_changed_by": who,
         "setpoint_source": "ui",
     })
 
@@ -232,13 +242,20 @@ def put_timer(event, user):
     # One request at a time: the tub is off (waiting) until the timer starts it.
     if _desired(_read()) != WAITING:
         _set_desired(WAITING, source="ui", changed_by=user["email"])
-    return respond(200, {"timer": _timer_view(_read(), now_dt)})
+    names = _names()
+    notify.queue(notify.timer_set(people.display(user["email"], names), raw, ready_at),
+                 not_to=user["email"])
+    return respond(200, {"timer": _timer_view(_read(), now_dt, names)})
 
 
 def delete_timer(event, user):
+    timer = _read().get("timer_ready_at")
     _remove_timer()
     _stop_waiting(user["email"])
     print(f"{user['email']} cancelled the timer")
+    if timer:
+        notify.queue(notify.timer_cancelled(_name(user["email"]), estimate.parse(timer)),
+                     not_to=user["email"])
     return respond(200, {"timer": None})
 
 
@@ -260,7 +277,7 @@ def _stop_waiting(changed_by):
             raise
 
 
-def _timer_view(item: dict, now_dt):
+def _timer_view(item: dict, now_dt, names: dict):
     """The timer as the UI shows it, or None."""
     if "timer_ready_at" not in item:
         return None
@@ -272,7 +289,7 @@ def _timer_view(item: dict, now_dt):
     return {
         "setpoint": str(int(item["timer_setpoint"])),
         "ready_at": item["timer_ready_at"],
-        "set_by": item.get("timer_set_by"),
+        "set_by": people.display(item.get("timer_set_by"), names),
         "set_at": item.get("timer_set_at"),
         "starts_at": starts_at,
     }
@@ -319,8 +336,10 @@ def _run_timer(item: dict) -> dict:
             return _read()  # someone changed or cancelled it meanwhile
         target = int(item["timer_setpoint"])
         desired = {"heating_mode": "ready", "temperature_range": "high", "set_temperature": target}
-        _set_desired(desired, source="timer", changed_by=item.get("timer_set_by"))
+        set_by = item.get("timer_set_by")
+        _set_desired(desired, source="timer", changed_by=set_by)
         print(f"Timer started heating to {target} °F")
+        notify.queue(notify.timer_started(set_by and _name(set_by), target, ready), not_to=set_by)
         return _read()
     except Exception as e:
         print(f"Timer check failed: {type(e).__name__}: {e}")
@@ -359,18 +378,7 @@ def _parse_time(raw):
     return parsed.astimezone(timezone.utc).replace(microsecond=0)
 
 
-def _pacific(dt_utc: datetime) -> datetime:
-    """US Pacific local time.  The tub is in Pacific time, and the Lambda image
-    may have no time zone database, so the US rule is applied directly:
-    daylight time from 2 AM on the second Sunday of March to 2 AM on the first
-    Sunday of November."""
-    year = dt_utc.year
-    march8 = datetime(year, 3, 8, 10, tzinfo=timezone.utc)      # 2 AM PST
-    nov1 = datetime(year, 11, 1, 9, tzinfo=timezone.utc)        # 2 AM PDT
-    dst_start = march8 + timedelta(days=(6 - march8.weekday()) % 7)
-    dst_end = nov1 + timedelta(days=(6 - nov1.weekday()) % 7)
-    offset = -7 if dst_start <= dt_utc < dst_end else -8
-    return (dt_utc + timedelta(hours=offset)).replace(tzinfo=None)
+_pacific = pacific
 
 
 def _quiet_hour(dt_utc: datetime) -> bool:
@@ -477,6 +485,20 @@ def auto_off():
 
 def _read() -> dict:
     return TABLE.get_item(Key=KEY, ConsistentRead=True).get("Item", {})
+
+
+def _names() -> dict:
+    """Everyone's display names; none if they cannot be read (names are a
+    convenience and must never stop the tub being controlled)."""
+    try:
+        return people.all_names()
+    except Exception as e:
+        print(f"Could not read names: {type(e).__name__}: {e}")
+        return {}
+
+
+def _name(email: str) -> str:
+    return people.display(email, _names())
 
 
 def _desired(item: dict):

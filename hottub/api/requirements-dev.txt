@@ -1,4 +1,5 @@
-# Needed only to run the tests and admin scripts on a development machine.
-# The Lambda itself uses nothing beyond the boto3 that AWS provides.
+# Needed to run the tests and the deploy and admin scripts on a development
+# machine.  The Lambda itself bundles only requirements.txt.
+-r requirements.txt
 boto3
 moto[dynamodb,cognitoidp]>=5

@@ -2,7 +2,7 @@
 
 import base64
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 
@@ -17,6 +17,20 @@ class ApiError(Exception):
 
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def pacific(dt_utc: datetime) -> datetime:
+    """US Pacific local time, as a naive datetime.  The tub is in Pacific
+    time, and the Lambda image may have no time zone database, so the US rule
+    is applied directly: daylight time from 2 AM on the second Sunday of March
+    to 2 AM on the first Sunday of November."""
+    year = dt_utc.year
+    march8 = datetime(year, 3, 8, 10, tzinfo=timezone.utc)      # 2 AM PST
+    nov1 = datetime(year, 11, 1, 9, tzinfo=timezone.utc)        # 2 AM PDT
+    dst_start = march8 + timedelta(days=(6 - march8.weekday()) % 7)
+    dst_end = nov1 + timedelta(days=(6 - nov1.weekday()) % 7)
+    offset = -7 if dst_start <= dt_utc < dst_end else -8
+    return (dt_utc + timedelta(hours=offset)).replace(tzinfo=None)
 
 
 def json_body(event) -> dict:

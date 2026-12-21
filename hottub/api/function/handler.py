@@ -1,13 +1,18 @@
 """Hot tub control API — Lambda entry point.
 
-Invoked by an API Gateway HTTP API (payload format 2.0) and, once a night,
-by an EventBridge schedule.
+Invoked by an API Gateway HTTP API (payload format 2.0); once a night by an
+EventBridge schedule; and by itself, in the background, to send
+notifications (see notify.py).
 
 Routes                                Who may call
 ------                                ------------
 GET    /tub                           any signed-in user
 PUT    /tub/setpoint                  any signed-in user
 GET    /history                       any signed-in user
+GET    /me                            any signed-in user (their own settings)
+PUT    /me                            any signed-in user
+PUT    /me/push                       any signed-in user (notify this device)
+DELETE /me/push                       any signed-in user
 GET    /users                         admin
 POST   /users                         admin
 PATCH  /users/{username}              admin
@@ -25,6 +30,8 @@ import hmac
 import os
 
 import history
+import notify
+import people
 import tub
 import users
 from common import ApiError, respond
@@ -37,6 +44,10 @@ ROUTES = {
     "PUT /tub/timer":                         (USER, tub.put_timer),
     "DELETE /tub/timer":                      (USER, tub.delete_timer),
     "GET /history":                           (USER, history.get_history),
+    "GET /me":                                (USER, people.get_me),
+    "PUT /me":                                (USER, people.put_me),
+    "PUT /me/push":                           (USER, notify.put_subscription),
+    "DELETE /me/push":                        (USER, notify.delete_subscription),
     "GET /users":                             (ADMIN, users.list_users),
     "POST /users":                            (ADMIN, users.create_user),
     "PATCH /users/{username}":                (ADMIN, users.update_user),
@@ -48,8 +59,12 @@ ROUTES = {
 
 
 def handler(event, context):
+    # These two never come through API Gateway, whose events have no
+    # top-level "source"; only the schedule and this Lambda can send them.
     if event.get("source") == "hottub.schedule":
         return tub.auto_off()
+    if event.get("source") == "hottub.notify":
+        return notify.send_all(event)
 
     route = event.get("routeKey", "")
     try:

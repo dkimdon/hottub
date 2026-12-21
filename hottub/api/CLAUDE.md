@@ -1,8 +1,11 @@
 # CLAUDE.md — api/
 
 The backend: one Python Lambda behind an API Gateway HTTP API (payload format
-2.0), storing everything in one DynamoDB item.  The only dependency is boto3,
-which the Lambda runtime provides — nothing is bundled.
+2.0), storing its state in a few DynamoDB items.  Dependencies: boto3, which
+the Lambda runtime provides, and, for notifications only, `http-ece` and
+`py-vapid` (and their `cryptography`), listed in `requirements.txt` and
+bundled by `../scripts/deploy.py` into `build/` (not committed) as Linux
+wheels.  They are imported only when a notification is sent.
 
 ## Files
 
@@ -12,10 +15,17 @@ function/tub.py       desired state, operator reports, nightly turn-off
 function/history.py   log of setpoint changes and temperature readings
 function/estimate.py  when the tub should reach its setpoint (pure functions)
 function/users.py     user administration (Cognito)
-function/common.py    ApiError, JSON body parsing, responses
+function/people.py    display names; GET/PUT /me
+function/notify.py    notification subscriptions, what is said, sending
+function/webpush.py   one Web Push message: encryption, VAPID signature, POST
+function/common.py    ApiError, JSON body parsing, responses, Pacific time
 tests/test_api.py     tests; DynamoDB and Cognito faked in-process by moto
 tests/test_estimate.py  the estimate's calculation, and GET /tub using it
 tests/test_timer.py   the timer, and Pacific time for the turn-off hour
+tests/test_notify.py  names, subscriptions, which events notify whom, and a
+                      real encrypt/decrypt of a push message
+requirements.txt      bundled into the Lambda (notifications)
+requirements-dev.txt  for tests and deploy.py on a development machine
 ```
 
 `GET /tub` includes `heating_estimate` (`ready_at`, `rate_per_hour`,
@@ -37,9 +47,13 @@ The AWS resources are in `../infra/template.yaml`; deploy with
 | `PUT /tub/timer` | signed-in user | `{"setpoint": 102..106, "ready_at": ISO-8601}` — have it hot by then |
 | `DELETE /tub/timer` | signed-in user | Cancel the timer |
 | `GET /history?hours=24\|168\|720` | signed-in user | Temperature readings (averaged down to at most 240 points), setpoint changes, and `stats` (heater hours, times used) |
-| `GET /users` | admin | List users |
+| `GET /me` | signed-in user | `{email, name, push_public_key}` (key null = notifications not set up) |
+| `PUT /me` | signed-in user | `{"name": "..."}` — `""` shows the email again |
+| `PUT /me/push` | signed-in user | `{"subscription": <PushSubscription JSON>}` — notify this device |
+| `DELETE /me/push` | signed-in user | `{"endpoint": "..."}` — stop notifying this device |
+| `GET /users` | admin | List users (with `name`) |
 | `POST /users` | admin | `{"email", "admin"}` — emails a temporary password |
-| `PATCH /users/{username}` | admin | `{"admin": bool}` |
+| `PATCH /users/{username}` | admin | `{"admin": bool}` and/or `{"name": "..."}` |
 | `DELETE /users/{username}` | admin | Remove a user |
 | `POST /users/{username}/reset-password` | admin | Re-send invitation or send a reset code |
 | `GET /operator/desired` | operator | Desired tub controls and their version |
@@ -86,6 +100,31 @@ missing the timer puts the tub back to rest; the nightly turn-off leaves
 
 The nightly turn-off is an EventBridge schedule that invokes the same Lambda
 with `{"source": "hottub.schedule"}`.
+
+## Names and notifications
+
+Two more items in the tub table, each holding everyone at once (a few dozen
+people at most): `id = "names"` (attribute = email, value = display name) and
+`id = "push"` (attribute = hash of a device's endpoint, value = the device's
+subscription and owner's email).  See the docstrings of `people.py` and
+`notify.py`.
+
+- Emails stay the stored identity (tub item, timer, history).  Responses
+  replace them with names (`setpoint_changed_by`, `timer.set_by`, history
+  `changed_by`); without a name the email is shown.  A removed user's name is
+  kept for the history; their devices are forgotten.
+- Notified: someone turning the tub on in the app (off → a temperature; a
+  heat request while a timer waits counts), setting a timer, a timer starting,
+  someone cancelling a timer.  Never the person who did it.  Not: a new
+  temperature while on, turning off, the panel, the nightly turn-off, a timer
+  that expires unstarted.
+- Sending is a background run of the same Lambda, invoked with
+  `{"source": "hottub.notify", "text", "not_to"}`, so no request waits for it.
+  Background runs are not retried (`FunctionAsyncConfig`), so a notification
+  is never sent twice.  Devices the push service reports gone (404/410) are
+  forgotten.  Like history, a notification failure never stops a change.
+- Endpoints are only accepted at the known push services (`PUSH_HOSTS`), so
+  the API cannot be made to send requests elsewhere.
 
 ## History
 

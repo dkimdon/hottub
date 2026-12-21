@@ -29,8 +29,15 @@ What "stack" does:
   1. Creates the S3 bucket that holds packaged Lambda code, if missing.
   2. Creates the operator's shared key, if missing, and keeps it in SSM
      Parameter Store as /hottub/<env>/operator-key (encrypted).
-  3. Packages api/function and deploys infra/template.yaml as the
-     CloudFormation stack hottub-<env>.
+  3. Creates the key pair that signs notifications (Web Push VAPID), if
+     missing, and keeps it in SSM as /hottub/<env>/vapid-private-key
+     (encrypted) and /hottub/<env>/vapid-public-key.  Creating it needs the
+     Python package "cryptography" on this machine
+     (pip install -r api/requirements-dev.txt).
+  4. Assembles the Lambda package in api/build: api/function plus the
+     libraries in api/requirements.txt, downloaded for the Lambda's Linux.
+  5. Packages it and deploys infra/template.yaml as the CloudFormation stack
+     hottub-<env>.
 """
 
 import argparse
@@ -46,7 +53,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "infra" / "template.yaml"
 FUNCTION_DIR = ROOT / "api" / "function"
+BUILD_DIR = ROOT / "api" / "build"      # infra/template.yaml's TubFunction.Code
+REQUIREMENTS = ROOT / "api" / "requirements.txt"
 UI_DIR = ROOT / "ui"
+
+# The Lambda runs Python 3.13 on Amazon Linux 2023 (glibc 2.34), x86_64.
+# Libraries are downloaded as ready-built "wheels" for that, whatever this
+# machine is.
+LAMBDA_PYTHON = "3.13"
+LAMBDA_PLATFORMS = ["manylinux_2_34_x86_64", "manylinux_2_28_x86_64", "manylinux2014_x86_64"]
 
 # The UI's own domain name in each environment.
 # Live only: test is a sandbox, served at its CloudFront address.
@@ -118,6 +133,54 @@ def get_operator_key(env, create=False):
         capture=True,
     )
     return key
+
+
+def get_vapid_keys(env):
+    """(private, public) notification signing keys for env, created once."""
+    names = (f"/hottub/{env}/vapid-private-key", f"/hottub/{env}/vapid-public-key")
+    found = [
+        aws("ssm", "get-parameter", "--name", name, "--with-decryption",
+            "--query", "Parameter.Value", "--output", "text", capture=True, check=False)
+        for name in names
+    ]
+    if all(found):
+        return tuple(found)
+
+    print(f"==> Creating notification keys {names[0]} and {names[1]}")
+    sys.path.insert(0, str(FUNCTION_DIR))
+    try:
+        import webpush
+        private, public = webpush.generate_keys()
+    except ImportError:
+        sys.exit("Creating the notification keys needs 'cryptography': "
+                 "pip install -r api/requirements-dev.txt")
+    finally:
+        sys.path.remove(str(FUNCTION_DIR))
+    # --overwrite: if only one of the pair existed, both are replaced together.
+    aws("ssm", "put-parameter", "--name", names[0], "--type", "SecureString", "--value", private,
+        "--overwrite", "--description", f"Signs hot tub notifications ({env})", capture=True)
+    aws("ssm", "put-parameter", "--name", names[1], "--type", "String", "--value", public,
+        "--overwrite", "--description", f"Public half of the notification key ({env})", capture=True)
+    return private, public
+
+
+def build_function():
+    """Assemble the Lambda package in api/build."""
+    print("==> Assembling Lambda code (api/function + api/requirements.txt)")
+    if BUILD_DIR.exists():
+        shutil.rmtree(BUILD_DIR)
+    shutil.copytree(FUNCTION_DIR, BUILD_DIR, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    platforms = [arg for p in LAMBDA_PLATFORMS for arg in ("--platform", p)]
+    run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+         "-r", str(REQUIREMENTS), "--target", str(BUILD_DIR), *platforms,
+         "--implementation", "cp", "--python-version", LAMBDA_PYTHON,
+         "--only-binary=:all:", "--no-compile"])
+    # Not needed at run time; leaving them out keeps the package small.
+    for junk in BUILD_DIR.glob("*.dist-info"):
+        shutil.rmtree(junk)
+    for scripts in (BUILD_DIR / "bin",):
+        if scripts.exists():
+            shutil.rmtree(scripts)
 
 
 def aws_json(*args, **kwargs):
@@ -266,6 +329,7 @@ def deploy_stack(env, region, use_domain=True):
         aws(*create, capture=True)
 
     key = get_operator_key(env, create=True)
+    vapid_private, vapid_public = get_vapid_keys(env)
 
     # Use our own domain name and email sender when they are ready; otherwise
     # deploy without them.  Every parameter is passed every time, because
@@ -287,11 +351,12 @@ def deploy_stack(env, region, use_domain=True):
         f"UiCertificateArn={certificate or ''}",
         f"EmailFrom={EMAIL_FROM if identity else ''}",
         f"EmailIdentityArn={identity or ''}",
+        f"VapidPrivateKey={vapid_private}",
+        f"VapidPublicKey={vapid_public}",
+        f"NotificationContact=mailto:{EMAIL_FROM}",
     ]
 
-    # Compiled files would change the package's fingerprint for no reason.
-    for cache in FUNCTION_DIR.rglob("__pycache__"):
-        shutil.rmtree(cache)
+    build_function()
 
     with tempfile.TemporaryDirectory() as tmp:
         packaged = str(Path(tmp) / "packaged.yaml")

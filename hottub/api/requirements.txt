@@ -1,0 +1,4 @@
+# Bundled into the Lambda package by scripts/deploy.py (boto3 comes with the
+# Lambda runtime).  Used only to send notifications; see function/webpush.py.
+http-ece>=1.2
+py-vapid>=1.9

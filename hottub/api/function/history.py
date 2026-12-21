@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 import boto3
 from boto3.dynamodb.conditions import Key
 
+import people
 from common import ApiError, respond
 
 TABLE = boto3.resource("dynamodb").Table(os.environ["HISTORY_TABLE_NAME"])
@@ -66,6 +67,11 @@ def get_history(event, user):
     readings = _query("temperature", start)
     changes = _query("change", start)
     changes.reverse()  # newest first
+    try:
+        names = people.all_names()
+    except Exception as e:
+        print(f"Could not read names: {type(e).__name__}: {e}")
+        names = {}
 
     return respond(200, {
         "hours": hours,
@@ -82,7 +88,8 @@ def get_history(event, user):
                 "at": c["at"],
                 "setpoint": c["setpoint"],
                 "source": c["source"],
-                "changed_by": c.get("changed_by"),
+                # The person's display name, or their email if they have none.
+                "changed_by": people.display(c.get("changed_by"), names),
             }
             for c in changes[:MAX_CHANGES]
         ],

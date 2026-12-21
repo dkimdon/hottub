@@ -54,8 +54,14 @@ export const setTimer = (setpoint, readyAt) =>
 export const cancelTimer = () => request("DELETE", "/tub/timer");
 export const getHistory = (hours) => request("GET", `/history?hours=${hours}`);
 
+export const getMe = () => request("GET", "/me");
+export const setMyName = (name) => request("PUT", "/me", { name });
+export const subscribePush = (subscription) => request("PUT", "/me/push", { subscription });
+export const unsubscribePush = (endpoint) => request("DELETE", "/me/push", { endpoint });
+
 export const listUsers = () => request("GET", "/users").then((r) => r.users);
 export const createUser = (email, admin) => request("POST", "/users", { email, admin });
 export const setAdmin = (username, admin) => request("PATCH", user(username), { admin });
+export const setUserName = (username, name) => request("PATCH", user(username), { name });
 export const deleteUser = (username) => request("DELETE", user(username));
 export const resetPassword = (username) => request("POST", `${user(username)}/reset-password`);

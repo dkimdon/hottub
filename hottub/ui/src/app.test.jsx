@@ -34,6 +34,7 @@ beforeEach(() => {
   });
   api.getHistory.mockResolvedValue({ hours: 24, from: minutesAgo(1440), to: minutesAgo(0), temperatures: [], changes: [] });
   api.listUsers.mockResolvedValue([]);
+  api.getMe.mockResolvedValue({ email: "me@example.com", name: "Me", push_public_key: null });
   auth.signOut.mockResolvedValue();
 });
 
@@ -43,12 +44,12 @@ afterEach(() => {
 });
 
 describe("App", () => {
-  it("starts up and shows the tub, with Tub, History and Help tabs", async () => {
+  it("starts up and shows the tub, with Tub, History, Help and You tabs", async () => {
     auth.currentUser.mockResolvedValue({ username: "u", email: "me@example.com", isAdmin: false });
     render(<App />);
     expect(await screen.findByText("101°F")).toBeTruthy();
     const tabs = screen.getByRole("navigation", { name: "Sections" });
-    expect([...tabs.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Tub", "History", "Help"]);
+    expect([...tabs.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Tub", "History", "Help", "You"]);
     // No email on the page.
     expect(screen.queryByText("me@example.com")).toBeNull();
   });
@@ -59,7 +60,7 @@ describe("App", () => {
     await screen.findByText("101°F");
     const phrase = document.querySelector(".tub-phrase").textContent;
     expect(PHRASES).toContain(phrase);
-    for (const tab of ["History", "Help", "Users"]) {
+    for (const tab of ["History", "Help", "You", "Users"]) {
       await userEvent.click(screen.getByRole("button", { name: tab }));
       expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
     }

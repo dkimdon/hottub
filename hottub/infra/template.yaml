@@ -16,6 +16,21 @@ Parameters:
     NoEcho: true
     MinLength: 32
     Description: Shared secret the operator sends in the X-Operator-Key header.
+  VapidPrivateKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: >
+      Private key (base64url) that signs notifications (Web Push VAPID).
+      Empty = no notifications.  deploy.py creates it once per environment.
+  VapidPublicKey:
+    Type: String
+    Default: ""
+    Description: The public half of VapidPrivateKey; browsers subscribe with it.
+  NotificationContact:
+    Type: String
+    Default: mailto:hottub@cohoecovillage.org
+    Description: Where push services may contact us about our notifications.
   AutoOffCron:
     Type: String
     Default: cron(0/5 0 * * ? *)
@@ -227,6 +242,12 @@ Resources:
                   - cognito-idp:AdminRemoveUserFromGroup
                   - cognito-idp:AdminResetUserPassword
                 Resource: !GetAtt UserPool.Arn
+              # Notifications are sent by a background run of the same
+              # function (see api/function/notify.py).  The ARN is spelled
+              # out because !GetAtt TubFunction.Arn would make a cycle.
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:hottub-api-${Environment}
 
   FunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -244,15 +265,29 @@ Resources:
       Role: !GetAtt FunctionRole.Arn
       Timeout: 15
       MemorySize: 256
-      # Local path; "aws cloudformation package" uploads it under a name
-      # derived from its contents, so every code change is deployed.
-      Code: ../api/function
+      # Local path: api/function plus the libraries in api/requirements.txt,
+      # assembled there by deploy.py.  "aws cloudformation package" uploads
+      # it under a name derived from its contents.
+      Code: ../api/build
       Environment:
         Variables:
           TABLE_NAME: !Ref TubTable
           HISTORY_TABLE_NAME: !Ref HistoryTable
           USER_POOL_ID: !Ref UserPool
           OPERATOR_KEY: !Ref OperatorKey
+          VAPID_PRIVATE_KEY: !Ref VapidPrivateKey
+          VAPID_PUBLIC_KEY: !Ref VapidPublicKey
+          VAPID_SUBJECT: !Ref NotificationContact
+
+  # Background runs (the nightly turn-off, notifications) are not retried:
+  # a retry could send the same notification twice, and the turn-off runs
+  # every five minutes for an hour anyway.
+  FunctionAsyncConfig:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref TubFunction
+      Qualifier: $LATEST
+      MaximumRetryAttempts: 0
 
   # ---------- API ----------------------------------------------------------
 
@@ -356,6 +391,42 @@ Resources:
     Properties:
       ApiId: !Ref HttpApi
       RouteKey: GET /history
+      AuthorizationType: JWT
+      AuthorizerId: !Ref ApiAuthorizer
+      Target: !Sub integrations/${ApiIntegration}
+
+  RouteGetMe:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: GET /me
+      AuthorizationType: JWT
+      AuthorizerId: !Ref ApiAuthorizer
+      Target: !Sub integrations/${ApiIntegration}
+
+  RoutePutMe:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: PUT /me
+      AuthorizationType: JWT
+      AuthorizerId: !Ref ApiAuthorizer
+      Target: !Sub integrations/${ApiIntegration}
+
+  RoutePutPush:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: PUT /me/push
+      AuthorizationType: JWT
+      AuthorizerId: !Ref ApiAuthorizer
+      Target: !Sub integrations/${ApiIntegration}
+
+  RouteDeletePush:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: DELETE /me/push
       AuthorizationType: JWT
       AuthorizerId: !Ref ApiAuthorizer
       Target: !Sub integrations/${ApiIntegration}

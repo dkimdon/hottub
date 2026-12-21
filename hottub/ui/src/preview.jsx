@@ -12,6 +12,7 @@ import TubArt from "./TubArt";
 import TubFooter from "./TubFooter";
 import TubPanel from "./TubPanel";
 import UsersPanel from "./UsersPanel";
+import YouPanel from "./YouPanel";
 import "./styles.css";
 
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -110,10 +111,12 @@ const fixtures = {
       ],
     };
   },
+  "GET /me": () => ({ email: "you@example.com", name: "", push_public_key: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" }),
+  "PUT /me": (body) => ({ name: body.name.trim() }),
   "GET /users": () => ({
     users: [
       { username: "u1", email: "you@example.com", admin: true, status: "CONFIRMED" },
-      { username: "u2", email: "pat.example@example.com", admin: false, status: "CONFIRMED" },
+      { username: "u2", email: "pat.example@example.com", name: "Pat", admin: false, status: "CONFIRMED" },
       { username: "u3", email: "sam@example.com", admin: false, status: "FORCE_CHANGE_PASSWORD" },
     ],
   }),
@@ -148,6 +151,7 @@ createRoot(document.getElementById("root")).render(
       <button aria-current="page">Tub</button>
       <button>History</button>
       <button>Help</button>
+      <button>You</button>
       <button>Users</button>
     </nav>
     <TubAndHistory />
@@ -166,6 +170,7 @@ createRoot(document.getElementById("root")).render(
       </div>
     </section>
     <section className="card"><Help /></section>
+    <section className="card"><YouPanel me={{ email: "you@example.com", name: "", push_public_key: "preview" }} onName={() => {}} /></section>
     <section className="card"><UsersPanel me={me} /></section>
     <SignIn onSignedIn={() => {}} />
   </>

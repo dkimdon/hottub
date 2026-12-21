@@ -10,3 +10,6 @@ operator-state.json.tmp
 # Secrets: never commit
 pw
 p
+
+# The Lambda package, assembled by scripts/deploy.py
+hottub/api/build/

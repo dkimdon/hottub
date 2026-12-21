@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createUser, deleteUser, listUsers, resetPassword, setAdmin } from "./api";
+import { createUser, deleteUser, listUsers, resetPassword, setAdmin, setUserName } from "./api";
 
 const STATUS_LABELS = {
   FORCE_CHANGE_PASSWORD: "Invited — has not signed in yet",
@@ -71,6 +71,18 @@ export default function UsersPanel({ me }) {
     );
   }
 
+  function rename(user) {
+    const name = window.prompt(
+      `Name for ${user.email} (leave empty to show the email address instead):`,
+      user.name || ""
+    );
+    if (name === null || name.trim() === (user.name || "")) return;
+    change(
+      () => setUserName(user.username, name),
+      name.trim() ? `${user.email} is now shown as ${name.trim()}.` : `${user.email} is now shown by email address.`
+    );
+  }
+
   function toggleAdmin(user) {
     change(
       () => setAdmin(user.username, !user.admin),
@@ -97,8 +109,9 @@ export default function UsersPanel({ me }) {
             return (
               <li key={user.username}>
                 <div className="user-name">
-                  <strong>{user.email}</strong>
+                  <strong>{user.name || user.email}</strong>
                   {isMe && <span className="badge">you</span>}
+                  {user.name && <span className="hint">{user.email}</span>}
                   {STATUS_LABELS[user.status] && (
                     <span className="hint">{STATUS_LABELS[user.status]}</span>
                   )}
@@ -113,6 +126,9 @@ export default function UsersPanel({ me }) {
                     />
                     Admin
                   </label>
+                  <button disabled={busy} onClick={() => rename(user)}>
+                    Name…
+                  </button>
                   <button disabled={busy} onClick={() => reset(user)}>
                     Reset password
                   </button>
