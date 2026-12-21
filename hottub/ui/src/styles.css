@@ -1075,13 +1075,17 @@ form.you-section button.primary {
   margin-bottom: 0;
 }
 
-/* The "Add your name" prompt: a sentence straight on the wood, with the
-   same cream glow as the headings. */
+/* The "Add your name" prompt: a sentence straight on the wood.  It can be
+   long or wrap onto two lines, so instead of the headings' oval glow (which
+   fades out before the ends of a long line) it gets a cream wash the shape
+   of the text, with edges softened by a blurred shadow. */
 .name-prompt.wooden p {
   display: inline-block;
-  padding: 4px 14px;
-  margin: -4px -6px 12px;
-  background: radial-gradient(closest-side, rgba(255, 244, 225, 0.6), rgba(255, 244, 225, 0.35) 60%, transparent);
+  padding: 4px 10px;
+  margin: 0 0 14px;
+  border-radius: 10px;
+  background: rgba(255, 244, 225, 0.55);
+  box-shadow: 0 0 10px 6px rgba(255, 244, 225, 0.55);
   color: #2b1603;
-  text-shadow: 0 0 3px rgba(255, 242, 220, 0.9), 0 0 8px rgba(255, 242, 220, 0.7);
+  text-shadow: 0 0 3px rgba(255, 242, 220, 0.9);
 }
