@@ -17,8 +17,8 @@
 #     HOTTUB_STATE_FILE     optional   default: operator-state.json next to
 #                                      this file
 #
-# It needs the balboa_worldwide_app gem (the "bwa" library) that the old
-# operator already uses, and nothing else beyond Ruby's standard library.
+# It needs the balboa_worldwide_app gem (the "bwa" library, installed on the
+# device), and nothing else beyond Ruby's standard library.
 #
 # What a cycle does:
 #

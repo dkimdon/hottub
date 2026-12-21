@@ -89,7 +89,7 @@ the user has asked for it in this session and said which AWS credentials to use.
 
 ```bash
 cd operator && python -m unittest discover -s tests -p "test_[cm]*.py"   # no hardware needed
-cd operator-ruby && ruby -I ../../balboa_worldwide_app/lib test_operator.rb
+cd operator-ruby && ruby test_operator.rb           # needs the balboa_worldwide_app gem (see its CLAUDE.md)
 cd api && python -m unittest discover -s tests       # needs: pip install -r requirements-dev.txt
 cd ui && npm test
 ```

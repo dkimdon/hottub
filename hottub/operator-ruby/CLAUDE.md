@@ -24,12 +24,13 @@ anything in `phone/`, copy it to the phone's home directory (`scp -P 8022`).
 
 - It runs **one cycle per invocation** and exits; `run-termux.sh` loops and
   wraps each run in `timeout`, as the old system did.
-- It uses the Ruby `bwa` library from `../../balboa_worldwide_app/` (installed
-  on the device as the `balboa_worldwide_app` gem), not `../operator/bwa/`.
+- It uses the Ruby `bwa` library, the `balboa_worldwide_app` gem (installed on
+  the device; source at github.com/dkimdon/balboa_worldwide_app), not
+  `../operator/bwa/`.
   That library has no timeouts and reports a closed connection as a
   `NoMethodError`; `wait_for_status` wraps it with `Timeout` and turns both
   into "no status" / `TubUnreachable`.
-- Do not modify `../../balboa_worldwide_app/`; work around the library here.
+- Do not modify the library; work around it here.
 
 The control logic (`run_cycle`, `apply`, `control_state`) is a line-for-line
 port of `../operator/controller.py`, and `test_operator.rb` mirrors
@@ -53,9 +54,13 @@ Only one controller may manage the tub at a time.  While the old
 ## Tests
 
 ```sh
-ruby test_operator.rb                                   # with the gem installed
-ruby -I ../../balboa_worldwide_app/lib test_operator.rb # against the checkout
+ruby test_operator.rb                         # with the gem installed
+ruby -I /path/to/balboa_worldwide_app/lib test_operator.rb   # or a checkout
 ```
+
+The gem is not in this repository.  Install it (`gem install
+balboa_worldwide_app`) or point `-I` at a checkout of
+github.com/dkimdon/balboa_worldwide_app.
 
 ## Compatibility
 

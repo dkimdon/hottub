@@ -6,7 +6,7 @@
 #
 # Requires the balboa_worldwide_app gem.  To test against a checkout instead:
 #
-#     ruby -I ../../balboa_worldwide_app/lib test_operator.rb
+#     ruby -I /path/to/balboa_worldwide_app/lib test_operator.rb
 #
 # These mirror ../operator/tests/test_controller.py.
 
